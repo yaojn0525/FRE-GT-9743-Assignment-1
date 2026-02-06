@@ -91,24 +91,91 @@ class Interpolator1D(ABC):
 class Interpolator1DPCP(Interpolator1D):
 
     def __init__(self, axis1: np.ndarray, values: np.ndarray, extrpolation_method: ExtrapMethod) -> None:
-        super().__init__(axis1, values, InterpMethod.LINEAR, extrpolation_method)
+        super().__init__(axis1, values, InterpMethod.PIECEWISE_CONSTANT_LEFT_CONTINUOUS, extrpolation_method)
         assert self.extrap_method_ == ExtrapMethod.FLAT
+    
+    def _get_index(self, x: float) -> int:
+        n = self.length_
+
+        if x < self.axis1_[0]:
+            return 0
+
+        if x >= self.axis1_[n - 1]:
+            return n - 1
+        
+        i = int(np.searchsorted(self.axis1_, x, side="right"))
+        return i
 
     def interpolate(self, x: float) -> float:
-        ### TODO
-        pass
+        i = self._get_index(x)
+        return float(self.values_[i])
     
     def gradient_wrt_ordinate(self, x : float):
-        ### TODO
-        pass
+        i = self._get_index(x)
+        g = np.zeros_like(self.values_, dtype=float)
+        g[i] = 1.0
+        return g
 
     def integrate(self, start_x : float, end_x : float):
-        ### TODO
-        pass
+        l = float(start_x)
+        u = float(end_x)
+
+        if u < l:
+            l, u = u, l
+
+        x = self.axis1_
+        y = self.values_
+        n = self.length_
+
+        total = 0.0
+        a = l
+        b = min(u, x[0])
+        if b > a:
+            total += float(y[0]) * (b - a)
+
+        for i in range(1, n):
+            a = max(l, x[i - 1])
+            b = min(u, x[i])
+            if b > a:
+                total += float(y[i]) * (b - a)
+
+        a = max(l, x[-1])
+        b = u
+        if b > a:
+            total += float(y[-1]) * (b - a)
+
+        return float(total)
+
 
     def gradient_of_integrated_value_wrt_ordinate(self, start_x : float, end_x : float):
-        ### TODO
-        pass
+        l = float(start_x)
+        u = float(end_x)
+
+        if u < l:
+            l, u = u, l
+
+        x = self.axis1_
+        n = self.length_
+
+        g = np.zeros_like(self.values_, dtype=float)
+        a = l
+        b = min(u, x[0])
+        if b > a:
+            g[0] += (b - a)
+
+        for i in range(1, n):
+            a = max(l, x[i - 1])
+            b = min(u, x[i])
+            if b > a:
+                g[i] += (b - a)
+
+        a = max(l, x[-1])
+        b = u
+        if b > a:
+            g[-1] += (b - a)
+
+        return g
+
 
 class InterpolatorFactory:
 
